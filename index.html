@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Earthwork Quantity Generator</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --surface: #ffffff; --text: #1d2330; --muted: #5d6677; --line: #dde1e8;
+    --accent: #1f5fbf; --accent-text: #ffffff; --head: #e8eef8; --sum: #f1f4f9; --warn-bg: #fff6df; --warn-text: #6a4b00;
+    --err-bg: #fdecec; --err-text: #8b1d1d; --shadow: 0 10px 40px rgba(20,30,50,.18);
+  }
+  :root { color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171d; --surface: #1d2129; --text: #e8ebf1; --muted: #9aa3b4; --line: #323847;
+      --accent: #5b9bff; --accent-text: #0b1220; --head: #262d3b; --sum: #232938; --warn-bg: #3a2f10; --warn-text: #f1d58a;
+      --err-bg: #3b1c1c; --err-text: #ffb4b4; --shadow: 0 10px 40px rgba(0,0,0,.5);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px; background: var(--surface); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  header .actions { display: flex; gap: 8px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px 24px 60px; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; padding: 9px 16px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button:focus-visible, .tab:focus-visible, #dropZone:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  #welcome { text-align: center; padding: 80px 16px; color: var(--muted); }
+  #welcome p { margin: 0 0 18px; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .stat span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .stat strong { font-size: 18px; }
+  #warnings { background: var(--warn-bg); color: var(--warn-text); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
+
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+  .tab { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: 10px 16px; color: var(--muted); }
+  .tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+
+  .tablewrap { overflow-x: auto; max-height: 62vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { padding: 6px 12px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { position: sticky; top: 0; background: var(--head); font-weight: 600; z-index: 1; }
+  tr.sum td { background: var(--sum); font-weight: 600; }
+  tr.sum td:first-child { text-align: right; color: var(--muted); font-weight: 500; }
+  tr.gap td { height: 14px; background: var(--bg); padding: 0; }
+  .qtytitle { margin: 4px 0 10px; font-size: 15px; }
+  .totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 14px; }
+  .totals div { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+  .totals span { display: block; font-size: 12px; color: var(--muted); }
+  .totals .grand { border-color: var(--accent); }
+  .inputsbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 14px; }
+  .inputsbar label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .inputsbar input.top { width: 130px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--surface); color: var(--text); }
+  .inputsbar p { margin: 0; color: var(--muted); font-size: 12.5px; flex: 1 1 260px; }
+  input.cell { width: 100%; min-width: 90px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: var(--text); font: inherit; text-align: right; padding: 3px 6px; font-variant-numeric: tabular-nums; }
+  input.cell:hover { border-color: var(--line); }
+  input.cell:focus { border-color: var(--accent); background: var(--bg); outline: none; }
+  input.invalid { border-color: #d33 !important; background: var(--err-bg) !important; }
+  td:has(> input.cell) { padding: 2px 6px; }
+  .note { margin-top: 14px; color: var(--muted); font-size: 12.5px; }
+
+  /* dialog */
+  .overlay { position: fixed; inset: 0; background: rgba(10,14,22,.55); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+  .overlay[hidden], [hidden] { display: none !important; }
+  .dialog { width: min(520px, 100%); background: var(--surface); border-radius: 14px; padding: 24px; box-shadow: var(--shadow); max-height: 96vh; overflow-y: auto; }
+  .dialog h2 { margin: 0 0 4px; font-size: 18px; }
+  .dialog .sub { margin: 0 0 16px; color: var(--muted); }
+  #dropZone { border: 2px dashed var(--line); border-radius: 12px; padding: 26px 16px; text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
+  #dropZone.over, #dropZone:hover { border-color: var(--accent); background: var(--sum); }
+  #dropZone.has-file { border-style: solid; border-color: var(--accent); }
+  #dropZone strong { display: block; margin-bottom: 4px; }
+  #dropZone small { color: var(--muted); }
+  .fields { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin: 16px 0; }
+  .fields label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .fields input { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--bg); color: var(--text); }
+  .dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+  #errorBox { background: var(--err-bg); color: var(--err-text); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+  @media (max-width: 520px) { .fields { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Earthwork Quantity Generator</h1>
+  <div class="actions">
+    <button id="newFileBtn" type="button">Upload another file</button>
+    <button id="downloadBtn" class="primary" type="button">Download Excel</button>
+  </div>
+</header>
+
+<main>
+  <section id="welcome">
+    <p>Upload your raw points file (PT, E, N, GL) to generate the Area and Qty sheets.</p>
+    <button id="openBtn" class="primary" type="button">Upload raw file</button>
+  </section>
+
+  <section id="results" hidden>
+    <div class="stats" id="stats"></div>
+    <div class="inputsbar">
+      <div><label for="flEdit">FL</label><input id="flEdit" class="top" inputmode="decimal"></div>
+      <div><label for="rateEdit">Rate per Brass (₹)</label><input id="rateEdit" class="top" inputmode="decimal"></div>
+      <div><label for="convEdit">Cum per Brass</label><input id="convEdit" class="top" inputmode="decimal"></div>
+      <p>Edit any E, N or GL value in the Area or Ground Elevation tab, or these three inputs. Everything recalculates instantly.</p>
+    </div>
+    <div id="warnings" hidden></div>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="qty" aria-selected="true">qty</button>
+      <button class="tab" role="tab" data-tab="area" aria-selected="false">Area</button>
+      <button class="tab" role="tab" data-tab="raw" aria-selected="false">Ground Elevation</button>
+    </div>
+    <div id="panel-qty"><div id="qtyTable"></div></div>
+    <div id="panel-area" hidden><div id="areaTable"></div></div>
+    <div id="panel-raw" hidden><div id="rawTable"></div></div>
+    <p class="note">Edits here are included when you click Download Excel. The downloaded file also has live formulas, so you can keep editing in Excel (FL is Area!K2; rate and conversion are the yellow cells on the qty sheet).</p>
+  </section>
+</main>
+
+<div class="overlay" id="uploadDialog" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+  <div class="dialog">
+    <h2 id="dlgTitle">Upload raw points file</h2>
+    <p class="sub">Excel file with columns PT, E, N, GL. Empty rows separate the sections.</p>
+    <div id="errorBox" role="alert" hidden></div>
+    <div id="dropZone" tabindex="0" role="button" aria-label="Choose Excel file">
+      <strong id="fileName">Click to choose a file, or drop it here</strong>
+      <small>.xlsx</small>
+    </div>
+    <input type="file" id="fileInput" accept=".xlsx,.xlsm" hidden>
+    <div class="fields">
+      <div><label for="flInput">FL (finished level)</label><input id="flInput" type="number" step="any" value="241.4"></div>
+      <div><label for="rateInput">Rate per Brass (₹)</label><input id="rateInput" type="number" step="any" min="0" value="2500"></div>
+      <div><label for="convInput">Cum per Brass</label><input id="convInput" type="number" step="any" min="0" value="2.83"></div>
+    </div>
+    <div class="buttons">
+      <button id="cancelBtn" type="button">Cancel</button>
+      <button id="generateBtn" class="primary" type="button" disabled>Generate sheets</button>
+    </div>
+  </div>
+</div>
+
+<script src="lib/exceljs.min.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
