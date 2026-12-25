@@ -22,17 +22,18 @@
 
   function setFile(f) {
     state.file = f;
+    $("errorBox").hidden = true;
     $("fileName").textContent = f.name;
     drop.classList.add("has-file");
     validate();
   }
   function num(id) { const v = parseFloat($(id).value); return isFinite(v) ? v : NaN; }
   function validate() {
-    $("generateBtn").disabled = !(state.file && isFinite(num("flInput")) && num("rateInput") >= 0 && num("convInput") > 0);
+    $("generateBtn").disabled = !(state.file && num("rateInput") >= 0 && num("convInput") > 0);
   }
-  ["flInput", "rateInput", "convInput"].forEach((id) => $(id).addEventListener("input", validate));
+  ["rateInput", "convInput"].forEach((id) => $(id).addEventListener("input", validate));
 
-  function showError(msg) { const b = $("errorBox"); b.textContent = msg; b.hidden = false; }
+  function showError(msg, plain) { const b = $("errorBox"); b.textContent = msg; b.hidden = false; b.scrollIntoView({ block: "nearest" }); }
 
   $("generateBtn").addEventListener("click", async () => {
     const btn = $("generateBtn");
@@ -43,16 +44,25 @@
       await wb.xlsx.load(buf);
       const ws = wb.getWorksheet("Ground Elevation") || wb.worksheets[0];
       if (!ws) throw new Error("No sheet found in the uploaded file.");
-      const { sections, warnings } = C.parseSections(C.readRawRows(ws));
-      if (!sections.length) throw new Error("No numeric data found. Expected columns PT, E, N, GL starting at row 2.");
-      state.sections = sections; state.fl = num("flInput"); state.rate = num("rateInput"); state.conv = num("convInput");
+      const raw = C.readRaw(ws);
+      if (raw.missing.length) throw new Error("Column(s) " + raw.missing.join(", ") + " not found in row 1. The first row must contain the headings PT, E, N, GL, FL (see the format shown above).");
+      const { sections, warnings } = C.parseSections(raw.rows);
+      if (warnings.length) {
+        // Do not generate anything from a file with bad rows: ask for a corrected upload.
+        const shown = warnings.slice(0, 12).join("\n");
+        const more = warnings.length > 12 ? "\n…and " + (warnings.length - 12) + " more row(s)." : "";
+        showError("Error: the file has incorrect data, so nothing was generated.\n\n" + shown + more + "\n\nPlease correct these values in your Excel sheet (E, N, GL and FL must be numbers on every point row) and upload the file again.", true);
+        return;
+      }
+      if (!sections.length) throw new Error("No numeric data found. Expected columns PT, E, N, GL, FL starting at row 2.");
+      state.sections = sections; state.rate = num("rateInput"); state.conv = num("convInput");
       state.fileName = state.file.name; state.warnings = warnings;
       state.sheetUsed = ws.name;
       closeDialog();
       render();
     } catch (err) {
       console.error(err);
-      showError("Could not read this file: " + (err && err.message ? err.message : err));
+      showError("Error: " + (err && err.message ? err.message : err) + "\n\nPlease correct the file and upload it again.");
     } finally {
       btn.textContent = "Generate sheets"; validate();
     }
@@ -66,7 +76,7 @@
   const cellInput = (s, i, f, v) => '<input class="cell" inputmode="decimal" data-s="' + s + '" data-i="' + i + '" data-f="' + f + '" value="' + v + '" aria-label="' + f.toUpperCase() + '">';
 
   function recompute() {
-    state.model = C.buildModel(state.sections, { fl: state.fl, rate: state.rate, cumPerBrass: state.conv });
+    state.model = C.buildModel(state.sections, { rate: state.rate, cumPerBrass: state.conv });
   }
 
   function render() {
@@ -74,8 +84,8 @@
     const m = state.model;
     $("welcome").hidden = true;
     $("results").hidden = false;
-    $("flEdit").value = state.fl; $("rateEdit").value = state.rate; $("convEdit").value = state.conv;
-    ["flEdit", "rateEdit", "convEdit"].forEach((id) => $(id).classList.remove("invalid"));
+    $("rateEdit").value = state.rate; $("convEdit").value = state.conv;
+    ["rateEdit", "convEdit"].forEach((id) => $(id).classList.remove("invalid"));
 
     const w = $("warnings");
     if (state.warnings && state.warnings.length) { w.hidden = false; w.textContent = state.warnings.join(" "); } else w.hidden = true;
@@ -86,7 +96,7 @@
       if (x.kind === "pt") {
         if (x.first) { si++; pi = 0; }
         ar += "<tr><td>" + x.sec + "</td><td>" + cellInput(si, pi, "e", x.e) + "</td><td>" + cellInput(si, pi, "n", x.n) + "</td><td>" + cellInput(si, pi, "gl", x.gl) +
-          '</td><td id="A' + x.row + '_fl"></td><td id="A' + x.row + '_depth"></td><td id="A' + x.row + '_avg"></td><td id="A' + x.row + '_width"></td><td id="A' + x.row + '_area"></td></tr>';
+          "</td><td>" + cellInput(si, pi, "fl", x.fl) + '</td><td id="A' + x.row + '_depth"></td><td id="A' + x.row + '_avg"></td><td id="A' + x.row + '_width"></td><td id="A' + x.row + '_area"></td></tr>';
         pi++;
       } else {
         ar += '<tr class="sum"><td colspan="8">Section total</td><td id="A' + x.row + '_sum"></td></tr>';
@@ -111,10 +121,10 @@
     // raw (editable too)
     let rr = "";
     state.sections.forEach((sec, i) => {
-      if (i > 0) rr += '<tr class="gap"><td colspan="4"></td></tr>';
-      sec.pts.forEach((p, j) => { rr += "<tr><td>" + (p.pt === null ? "" : p.pt) + "</td><td>" + cellInput(i, j, "e", p.e) + "</td><td>" + cellInput(i, j, "n", p.n) + "</td><td>" + cellInput(i, j, "gl", p.gl) + "</td></tr>"; });
+      if (i > 0) rr += '<tr class="gap"><td colspan="5"></td></tr>';
+      sec.pts.forEach((p, j) => { rr += "<tr><td>" + (p.pt === null ? "" : p.pt) + "</td><td>" + cellInput(i, j, "e", p.e) + "</td><td>" + cellInput(i, j, "n", p.n) + "</td><td>" + cellInput(i, j, "gl", p.gl) + "</td><td>" + cellInput(i, j, "fl", p.fl) + "</td></tr>"; });
     });
-    $("rawTable").innerHTML = table(["PT", "E", "N", "GL"], rr);
+    $("rawTable").innerHTML = table(["PT", "E", "N", "GL", "FL"], rr);
 
     patch();
     showTab("qty");
@@ -127,7 +137,7 @@
     m.areaRows.forEach((x) => {
       if (x.kind === "pt") {
         const p = "A" + x.row + "_";
-        set(p + "fl", fmt(m.FL, 3)); set(p + "depth", fmt(x.depth, 3));
+        set(p + "depth", fmt(x.depth, 3));
         set(p + "avg", x.avg === null ? "" : fmt(x.avg, 2));
         set(p + "width", fmt(x.width, 2)); set(p + "area", fmt(x.area, 2));
       } else set("A" + x.row + "_sum", fmt(x.total, 2));
@@ -137,16 +147,19 @@
       set(p + "n", x.n); set(p + "area", fmt(x.area, 2)); set(p + "mean", x.mean === null ? "" : fmt(x.mean, 2));
       set(p + "length", x.length === null ? "" : fmt(x.length, 3)); set(p + "qty", x.qty === null ? "" : fmt(x.qty, 2));
     });
-    set("qtyTitle", "Earthwork Qty For FL = " + fmt(m.FL, 3));
+    set("qtyTitle", (m.flUniform ? "Earthwork Qty For FL = " + m.flText : "Earthwork Qty (FL varies: " + m.flText + ")"));
     set("t_cum", fmt(T.totalCum, 2)); set("t_conv", fmt(m.opts.cumPerBrass, 2)); set("t_brass", fmt(T.brass, 2));
     set("t_rate", fmt(m.opts.rate, 2)); set("t_price", inr(T.totalPrice));
+    const single = state.sections.filter((x) => x.pts.length < 2).map((x) => x.no);
+    const note = $("infoNote");
+    if (single.length) { note.hidden = false; note.textContent = "Section " + single.join(", ") + (single.length > 1 ? " have" : " has") + " only one point, so there is no area and changes there do not affect the totals."; } else note.hidden = true;
     $("stats").innerHTML = [
-      ["Sections", state.sections.length], ["FL", fmt(m.FL, 3)], ["Qty (Cum)", fmt(T.totalCum, 2)],
+      ["Sections", state.sections.length], ["Qty (Cum)", fmt(T.totalCum, 2)],
       ["Qty (Brass)", fmt(T.brass, 2)], ["Total price (₹)", inr(T.totalPrice)]
     ].map((s) => '<div class="stat"><span>' + s[0] + "</span><strong>" + s[1] + "</strong></div>").join("");
   }
 
-  // Edits in E / N / GL cells (Area and Ground Elevation tabs stay in sync)
+  // Edits in E / N / GL / FL cells (Area and Ground Elevation tabs stay in sync)
   document.addEventListener("input", (e) => {
     const el = e.target;
     if (!el.classList || !el.classList.contains("cell")) return;
@@ -154,8 +167,14 @@
     if (!isFinite(v)) { el.classList.add("invalid"); return; }
     el.classList.remove("invalid");
     const s = +el.dataset.s, i = +el.dataset.i, f = el.dataset.f;
-    state.sections[s].pts[i][f] = v;
-    document.querySelectorAll('.cell[data-s="' + s + '"][data-i="' + i + '"][data-f="' + f + '"]').forEach((o) => { if (o !== el) { o.value = el.value; o.classList.remove("invalid"); } });
+    if (f === "n") {
+      // all points of a section share one N, so changing N changes the whole section
+      state.sections[s].pts.forEach((p) => (p.n = v));
+      document.querySelectorAll('.cell[data-s="' + s + '"][data-f="n"]').forEach((o) => { if (o !== el) { o.value = el.value; o.classList.remove("invalid"); } });
+    } else {
+      state.sections[s].pts[i][f] = v;
+      document.querySelectorAll('.cell[data-s="' + s + '"][data-i="' + i + '"][data-f="' + f + '"]').forEach((o) => { if (o !== el) { o.value = el.value; o.classList.remove("invalid"); } });
+    }
     recompute(); patch();
   });
   // Enter moves down the same column
@@ -170,7 +189,7 @@
   document.addEventListener("focusin", (e) => { if (e.target.classList && e.target.classList.contains("cell")) e.target.select(); });
 
   // FL / rate / conversion inputs bar
-  [["flEdit", "fl", false], ["rateEdit", "rate", true], ["convEdit", "conv", true]].forEach(([id, key, nonNeg]) => {
+  [["rateEdit", "rate", true], ["convEdit", "conv", true]].forEach(([id, key, nonNeg]) => {
     $(id).addEventListener("input", () => {
       const v = Number($(id).value);
       const ok = $(id).value.trim() !== "" && isFinite(v) && (key === "conv" ? v > 0 : nonNeg ? v >= 0 : true);

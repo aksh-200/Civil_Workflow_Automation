@@ -23,16 +23,17 @@
     let cur = null;
     rows.forEach((r, i) => {
       const excelRow = i + 2;
-      const cells = [0, 1, 2, 3].map((k) => (r && r[k] !== undefined ? r[k] : null));
+      const cells = [0, 1, 2, 3, 4].map((k) => (r && r[k] !== undefined ? r[k] : null));
       const empty = cells.every((v) => v === null || v === "");
       if (empty) { cur = null; return; }
-      const [pt, e, n, gl] = cells;
-      if (!isNum(e) || !isNum(n) || !isNum(gl)) {
-        warnings.push("Row " + excelRow + " of 'Ground Elevation' has a non-numeric E / N / GL value and was skipped.");
+      const [pt, e, n, gl, fl] = cells;
+      if (!isNum(e) || !isNum(n) || !isNum(gl) || !isNum(fl)) {
+        const bad = [["E", e], ["N", n], ["GL", gl], ["FL", fl]].filter((x) => !isNum(x[1])).map((x) => x[0]);
+        warnings.push("Row " + excelRow + ": missing or non-numeric value in " + bad.join(", ") + ".");
         return;
       }
       if (!cur) { cur = { no: sections.length + 1, pts: [] }; sections.push(cur); }
-      cur.pts.push({ pt, e, n, gl });
+      cur.pts.push({ pt, e, n, gl, fl });
     });
     return { sections, warnings };
   }
@@ -42,7 +43,6 @@
    * opts: { fl, rate, cumPerBrass }
    */
   function buildModel(sections, opts) {
-    const FL = opts.fl;
     let r = 2; // Area sheet data starts at row 2
     const areaRows = []; // {kind:'pt'|'sum', ...}
     const secInfo = [];
@@ -51,7 +51,7 @@
       const first = r;
       let prev = null;
       sec.pts.forEach((p, idx) => {
-        const depth = FL - p.gl;
+        const depth = p.fl - p.gl;
         let avg = null, width = 0, area;
         if (idx === 0) {
           width = 0;
@@ -61,7 +61,7 @@
           width = prev.e - p.e;
           area = avg > 0 ? xround(width * avg, 2) : 0;
         }
-        const row = { kind: "pt", row: r, sec: sec.no, first: idx === 0, e: p.e, n: p.n, gl: p.gl, depth, avg, width, area };
+        const row = { kind: "pt", row: r, sec: sec.no, first: idx === 0, e: p.e, n: p.n, gl: p.gl, fl: p.fl, depth, avg, width, area };
         areaRows.push(row);
         prev = row;
         r++;
@@ -92,7 +92,11 @@
     const brass = totalCum / opts.cumPerBrass;
     const totalPrice = brass * opts.rate;
 
-    return { FL, opts, areaRows, secInfo, qtyRows, totals: { totalCum, brass, totalPrice }, qtyLastRow: qr - 1 };
+    const fls = areaRows.filter((x) => x.kind === "pt").map((x) => x.fl);
+    const flMin = Math.min.apply(null, fls), flMax = Math.max.apply(null, fls);
+    const flUniform = flMin === flMax;
+    const flText = flUniform ? flMin.toFixed(3) : flMin.toFixed(3) + " – " + flMax.toFixed(3);
+    return { flMin, flMax, flUniform, flText, opts, areaRows, secInfo, qtyRows, totals: { totalCum, brass, totalPrice }, qtyLastRow: qr - 1 };
   }
 
   /** Writes the workbook (with live formulas) using an ExcelJS module. */
@@ -117,18 +121,18 @@
 
     // ---------- Ground Elevation (raw data, same layout as input) ----------
     const g = wb.addWorksheet("Ground Elevation");
-    g.addRow(["PT", "E", "N", "GL"]);
+    g.addRow(["PT", "E", "N", "GL", "FL"]);
     styleHeader(g.getRow(1));
     sections.forEach((sec, i) => {
       if (i > 0) g.addRow([]);
-      sec.pts.forEach((p) => g.addRow([p.pt, p.e, p.n, p.gl]));
+      sec.pts.forEach((p) => g.addRow([p.pt, p.e, p.n, p.gl, p.fl]));
     });
     g.eachRow((row, n) => { if (n > 1) row.eachCell((c) => (c.font = FONT)); });
     {
       let r = 2;
       sections.forEach((sec, i) => {
         if (i > 0) r++; // blank separator row stays unbordered
-        boxRange(g, "A", "D", r, r + sec.pts.length - 1);
+        boxRange(g, "A", "E", r, r + sec.pts.length - 1);
         r += sec.pts.length;
       });
     }
@@ -139,14 +143,6 @@
     const a = wb.addWorksheet("Area");
     a.addRow(["Section No", "E", "N", "GL", "FL", "Depth", "Average Depth", "Width", "Area"]);
     styleHeader(a.getRow(1));
-    // FL input cell
-    a.getCell("K1").value = "FL (input)";
-    a.getCell("K1").font = BOLD;
-    a.getCell("K2").value = model.FL;
-    a.getCell("K2").font = BLUE; a.getCell("K2").fill = INPUT_FILL; a.getCell("K2").numFmt = "0.000";
-    a.getCell("K4").value = "Edit the yellow cell to change FL for the whole sheet.";
-    a.getCell("K4").font = { name: "Arial", size: 9, italic: true };
-
     model.areaRows.forEach((x) => {
       const r = x.row;
       if (x.kind === "pt") {
@@ -154,7 +150,7 @@
         a.getCell("B" + r).value = x.e;
         a.getCell("C" + r).value = x.n;
         a.getCell("D" + r).value = x.gl;
-        a.getCell("E" + r).value = { formula: "$K$2", result: model.FL };
+        a.getCell("E" + r).value = x.fl;
         a.getCell("F" + r).value = { formula: "E" + r + "-D" + r, result: x.depth };
         if (x.first) {
           a.getCell("H" + r).value = 0;
@@ -187,13 +183,14 @@
       if (x.kind === "sum") COLS("A", "I").forEach((c) => (a.getCell(c + x.row).fill = SUM_FILL));
       else a.getCell("A" + x.row).alignment = { horizontal: "center" };
     });
-    a.getCell("K1").border = BOX; a.getCell("K1").fill = HEAD_FILL; a.getCell("K2").border = BOX;
-    [12, 13, 14, 11, 11, 11, 15, 11, 12, 3, 16].forEach((w, i) => (a.getColumn(i + 1).width = w));
+    [12, 13, 14, 11, 11, 11, 15, 11, 12].forEach((w, i) => (a.getColumn(i + 1).width = w));
     a.views = [{ state: "frozen", ySplit: 1 }];
 
     // ---------- qty ----------
     const q = wb.addWorksheet("qty");
-    q.getCell("A1").value = { formula: '"Earthwork Qty For FL = "&TEXT(Area!$K$2,"0.000")', result: "Earthwork Qty For FL = " + model.FL.toFixed(3) };
+    q.getCell("A1").value = model.flUniform
+      ? { formula: '"Earthwork Qty For FL = "&TEXT(Area!$E$2,"0.000")', result: "Earthwork Qty For FL = " + model.flText }
+      : "Earthwork Qty (FL varies by point, see Area sheet)";
     q.getCell("A1").font = { name: "Arial", size: 12, bold: true };
     q.addRow(["N", "Area", "Mean Area", "Length", "Qty"]);
     styleHeader(q.getRow(2));
@@ -230,7 +227,7 @@
     boxRange(q, "C", "E", t, t + 4);
     for (let r = t; r <= t + 4; r++) q.mergeCells("C" + r + ":D" + r);
     [t, t + 2, t + 4].forEach((r) => COLS("C", "E").forEach((c) => (q.getCell(c + r).fill = SUM_FILL)));
-    q.getCell("G" + (t + 1)).value = "Yellow cells are inputs (conversion and brass rate).";
+    q.getCell("G" + (t + 1)).value = "Yellow cells are inputs (Cum per Brass and brass rate).";
     q.getCell("G" + (t + 1)).font = { name: "Arial", size: 9, italic: true };
     [16, 12, 22, 12, 16].forEach((w, i) => (q.getColumn(i + 1).width = w));
     q.views = [{ state: "frozen", ySplit: 2 }];
@@ -238,24 +235,43 @@
     return wb;
   }
 
-  /** Reads raw rows [PT,E,N,GL] from an ExcelJS worksheet (row 2 onward). */
-  function readRawRows(ws) {
-    const out = [];
-    const total = ws.rowCount;
-    for (let r = 2; r <= total; r++) {
-      const row = ws.getRow(r);
-      const vals = [1, 2, 3, 4].map((c) => {
-        let v = row.getCell(c).value;
-        if (v && typeof v === "object" && "result" in v) v = v.result; // formula cells
-        if (typeof v === "string" && v.trim() !== "" && isFinite(Number(v))) v = Number(v);
-        return v === undefined ? null : v;
-      });
-      out.push(vals);
+  /** Reads the raw sheet by header names (PT, E, N, GL, FL) from row 1; data from row 2. */
+  function cellVal(row, col) {
+    let v = row.getCell(col).value;
+    if (v && typeof v === "object") {
+      if ("result" in v) v = v.result;
+      else if (v.richText) v = v.richText.map((t) => t.text).join("");
     }
-    return out;
+    return v === undefined ? null : v;
+  }
+  function readRaw(ws) {
+    const idx = {};
+    const head = ws.getRow(1);
+    const maxC = Math.max(ws.columnCount, 12);
+    for (let col = 1; col <= maxC; col++) {
+      const k = String(cellVal(head, col) === null ? "" : cellVal(head, col)).trim().toLowerCase();
+      if (["pt", "e", "n", "gl", "fl"].indexOf(k) >= 0 && !(k in idx)) idx[k] = col;
+    }
+    const missing = ["e", "n", "gl", "fl"].filter((k) => !(k in idx)).map((k) => k.toUpperCase());
+    const rows = [];
+    if (!missing.length) {
+      for (let r = 2; r <= ws.rowCount; r++) {
+        const row = ws.getRow(r);
+        rows.push(["pt", "e", "n", "gl", "fl"].map((k) => {
+          if (!(k in idx)) return null;
+          let v = cellVal(row, idx[k]);
+          if (typeof v === "string") {
+            const t = v.trim();
+            v = t === "" ? null : isFinite(Number(t)) ? Number(t) : t;
+          }
+          return v;
+        }));
+      }
+    }
+    return { rows, missing };
   }
 
-  const api = { xround, parseSections, buildModel, buildWorkbook, readRawRows };
+  const api = { xround, parseSections, buildModel, buildWorkbook, readRaw };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.EarthworkCore = api;
 })(typeof window !== "undefined" ? window : this);

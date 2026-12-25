@@ -7,20 +7,22 @@
 <style>
   :root {
     --bg: #f5f6f8; --surface: #ffffff; --text: #1d2330; --muted: #5d6677; --line: #dde1e8;
-    --accent: #1f5fbf; --accent-text: #ffffff; --head: #e8eef8; --sum: #f1f4f9; --warn-bg: #fff6df; --warn-text: #6a4b00;
-    --err-bg: #fdecec; --err-text: #8b1d1d; --shadow: 0 10px 40px rgba(20,30,50,.18);
+    --accent: #1f5fbf; --accent-text: #ffffff; --head: #e8eef8; --sum: #f1f4f9; --hdr: #ffffff; --hdr-text: #1d2330;
+    --warn-bg: #fff6df; --warn-text: #6a4b00; --err-bg: #fdecec; --err-text: #8b1d1d; --shadow: 0 10px 40px rgba(20,30,50,.18);
+    --glow: 31,95,191;
   }
   :root { color-scheme: light dark; }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #14171d; --surface: #1d2129; --text: #e8ebf1; --muted: #9aa3b4; --line: #323847;
-      --accent: #5b9bff; --accent-text: #0b1220; --head: #262d3b; --sum: #232938; --warn-bg: #3a2f10; --warn-text: #f1d58a;
-      --err-bg: #3b1c1c; --err-text: #ffb4b4; --shadow: 0 10px 40px rgba(0,0,0,.5);
+      --accent: #5b9bff; --accent-text: #0b1220; --head: #262d3b; --sum: #232938; --hdr: #1d2129; --hdr-text: #e8ebf1;
+      --warn-bg: #3a2f10; --warn-text: #f1d58a; --err-bg: #3b1c1c; --err-text: #ffb4b4; --shadow: 0 10px 40px rgba(0,0,0,.5);
+      --glow: 91,155,255;
     }
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px; background: var(--surface); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px; background: var(--hdr); color: var(--hdr-text); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   header h1 { font-size: 18px; margin: 0; font-weight: 600; }
   header .actions { display: flex; gap: 8px; }
   main { max-width: 1100px; margin: 0 auto; padding: 20px 24px 60px; }
@@ -36,6 +38,7 @@
   .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
   .stat span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
   .stat strong { font-size: 18px; }
+  #infoNote { background: var(--head); color: var(--text); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
   #warnings { background: var(--warn-bg); color: var(--warn-text); border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
 
   .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
@@ -76,12 +79,42 @@
   #dropZone.has-file { border-style: solid; border-color: var(--accent); }
   #dropZone strong { display: block; margin-bottom: 4px; }
   #dropZone small { color: var(--muted); }
-  .fields { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin: 16px 0; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0; }
   .fields label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
   .fields input { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--bg); color: var(--text); }
   .dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
-  #errorBox { background: var(--err-bg); color: var(--err-text); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+  #errorBox { background: var(--err-bg); color: var(--err-text); border: 1px solid var(--err-text); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; white-space: pre-line; font-weight: 600; }
+  .fmt { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; background: var(--bg); }
+  .fmt table { width: 100%; font-size: 12.5px; }
+  .fmt th { background: var(--accent); color: var(--accent-text); position: static; text-align: center; padding: 5px 8px; }
+  .fmt td { padding: 4px 8px; text-align: center; }
+  .fmt tr.sep td { background: var(--sum); color: var(--muted); font-style: italic; font-size: 11.5px; padding: 3px; }
+  .fmt td.more { color: var(--muted); }
+  .fmt ul { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 12.5px; }
+  .fmt li { margin: 2px 0; }
+  .dialog { width: min(560px, 100%); }
   @media (max-width: 520px) { .fields { grid-template-columns: 1fr; } }
+
+  /* neon glow */
+  body { display: flex; flex-direction: column; min-height: 100vh; }
+  main { flex: 1; width: 100%; }
+  header { border-bottom-color: rgba(var(--glow), .7); box-shadow: 0 2px 18px rgba(var(--glow), .35); }
+  header h1 { text-shadow: 0 0 12px rgba(var(--glow), .5); }
+  button.primary { box-shadow: 0 0 8px rgba(var(--glow), .7), 0 0 22px rgba(var(--glow), .4); animation: neonPulse 2.8s ease-in-out infinite; }
+  button.primary:hover { box-shadow: 0 0 12px rgba(var(--glow), .95), 0 0 34px rgba(var(--glow), .6); }
+  button:disabled { animation: none !important; box-shadow: none !important; }
+  @keyframes neonPulse { 50% { box-shadow: 0 0 12px rgba(var(--glow), .95), 0 0 32px rgba(var(--glow), .55); } }
+  @media (prefers-reduced-motion: reduce) { button.primary { animation: none; } }
+  .stat, .totals div, .tablewrap { border-color: rgba(var(--glow), .4); box-shadow: 0 0 12px rgba(var(--glow), .16); }
+  .stat:hover, .totals div:hover { box-shadow: 0 0 18px rgba(var(--glow), .45); }
+  .totals .grand { border-color: var(--accent); box-shadow: 0 0 16px rgba(var(--glow), .5); }
+  .tab[aria-selected="true"] { box-shadow: 0 8px 12px -8px rgba(var(--glow), .9); }
+  input.cell:focus, .fields input:focus, .inputsbar input.top:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(var(--glow), .3), 0 0 14px rgba(var(--glow), .6); }
+  .dialog { box-shadow: var(--shadow), 0 0 0 1px rgba(var(--glow), .55), 0 0 36px rgba(var(--glow), .4); }
+  #dropZone:hover, #dropZone.over, #dropZone.has-file { box-shadow: 0 0 18px rgba(var(--glow), .5); }
+  footer { text-align: center; padding: 18px 16px 22px; color: var(--muted); font-size: 13px; border-top: 1px solid rgba(var(--glow), .45); box-shadow: 0 -2px 16px rgba(var(--glow), .18); }
+  footer p { margin: 2px 0; }
+  footer strong { color: var(--accent); font-weight: 600; text-shadow: 0 0 10px rgba(var(--glow), .7); }
 </style>
 </head>
 <body>
@@ -103,12 +136,12 @@
   <section id="results" hidden>
     <div class="stats" id="stats"></div>
     <div class="inputsbar">
-      <div><label for="flEdit">FL</label><input id="flEdit" class="top" inputmode="decimal"></div>
       <div><label for="rateEdit">Rate per Brass (₹)</label><input id="rateEdit" class="top" inputmode="decimal"></div>
       <div><label for="convEdit">Cum per Brass</label><input id="convEdit" class="top" inputmode="decimal"></div>
-      <p>Edit any E, N or GL value in the Area or Ground Elevation tab, or these three inputs. Everything recalculates instantly.</p>
+      <p>Edit any E, N, GL or FL value in the Area or Ground Elevation tab, or these two inputs. Everything recalculates instantly. N is one value per section, so changing N on any row changes the whole section.</p>
     </div>
     <div id="warnings" hidden></div>
+    <div id="infoNote" class="info" hidden></div>
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" data-tab="qty" aria-selected="true">qty</button>
       <button class="tab" role="tab" data-tab="area" aria-selected="false">Area</button>
@@ -117,14 +150,38 @@
     <div id="panel-qty"><div id="qtyTable"></div></div>
     <div id="panel-area" hidden><div id="areaTable"></div></div>
     <div id="panel-raw" hidden><div id="rawTable"></div></div>
-    <p class="note">Edits here are included when you click Download Excel. The downloaded file also has live formulas, so you can keep editing in Excel (FL is Area!K2; rate and conversion are the yellow cells on the qty sheet).</p>
+    <p class="note">You can edit cells here.</p>
   </section>
 </main>
+
+<footer>
+  <p>&copy; 2026 All Rights Reserved.</p>
+  <p>Developed by <strong>Akshay Wagh</strong></p>
+</footer>
 
 <div class="overlay" id="uploadDialog" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
   <div class="dialog">
     <h2 id="dlgTitle">Upload raw points file</h2>
-    <p class="sub">Excel file with columns PT, E, N, GL. Empty rows separate the sections.</p>
+    <p class="sub">First check that your Excel file is laid out like this. FL (finished level) is read from the file, so you do not type it in.</p>
+    <div class="fmt">
+      <table>
+        <thead><tr><th>PT</th><th>E</th><th>N</th><th>GL</th><th>FL</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>503805</td><td>2306800</td><td>239.938</td><td>241.400</td></tr>
+          <tr class="sep"><td colspan="5">empty row = new section</td></tr>
+          <tr><td>2</td><td>503825</td><td>2306805</td><td>239.573</td><td>241.400</td></tr>
+          <tr><td>3</td><td>503820</td><td>2306805</td><td>239.664</td><td>241.400</td></tr>
+          <tr class="sep"><td colspan="5">empty row = new section</td></tr>
+          <tr><td colspan="5" class="more">…</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li>Row 1 holds the headings <b>PT, E, N, GL, FL</b>. Data starts in row 2.</li>
+        <li><b>FL</b> is needed on every point row.</li>
+        <li>E, N, GL and FL must be numbers.</li>
+        <li>Leave one empty row between sections.</li>
+      </ul>
+    </div>
     <div id="errorBox" role="alert" hidden></div>
     <div id="dropZone" tabindex="0" role="button" aria-label="Choose Excel file">
       <strong id="fileName">Click to choose a file, or drop it here</strong>
@@ -132,7 +189,6 @@
     </div>
     <input type="file" id="fileInput" accept=".xlsx,.xlsm" hidden>
     <div class="fields">
-      <div><label for="flInput">FL (finished level)</label><input id="flInput" type="number" step="any" value="241.4"></div>
       <div><label for="rateInput">Rate per Brass (₹)</label><input id="rateInput" type="number" step="any" min="0" value="2500"></div>
       <div><label for="convInput">Cum per Brass</label><input id="convInput" type="number" step="any" min="0" value="2.83"></div>
     </div>
@@ -143,7 +199,7 @@
   </div>
 </div>
 
-<script src="lib/exceljs.min.js"></script>
+<script src="exceljs.min.js"></script>
 <script src="core.js"></script>
 <script src="app.js"></script>
 </body>
