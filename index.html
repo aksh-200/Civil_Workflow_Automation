@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Earthwork Tools</title><link rel="stylesheet" href="assets/theme.css">
+<style>
+.hero{display:grid;grid-template-columns:1fr 1.2fr;gap:32px;align-items:center;padding:32px 0}
+.hero h2{font-size:clamp(30px,5vw,46px);line-height:1.1;margin:0 0 14px}
+.hero p{font-size:17px;color:var(--muted);max-width:42ch}
+svg{width:100%;height:auto;filter:drop-shadow(0 0 12px rgba(var(--glow),.4))}
+svg text{font:600 14px "Segoe UI",sans-serif;fill:#fff}svg .lv{fill:var(--text)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+main a.card{display:flex;flex-direction:column;padding:22px;background:var(--surface);color:var(--text);text-decoration:none;border:1px solid rgba(var(--glow),.45);border-radius:14px;box-shadow:0 0 14px rgba(var(--glow),.2)}
+main a.card:hover,a.card:focus-visible{box-shadow:0 0 28px rgba(var(--glow),.6)}
+.card h3{margin:0;font-size:21px}.cols{color:var(--muted);font-size:13px}
+.card span{margin-top:auto;align-self:start;padding:10px 16px;border-radius:8px;background:var(--accent);color:var(--accent-text);font-weight:600}
+@media(max-width:720px){.hero{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>Earthwork Tools</h1></header>
+<main>
+<section class="hero"><div><h2>From ground level to finished quantity</h2>
+<p>Upload your survey Excel file, check the figures and download the calculated sheets. Your file stays on your computer.</p></div>
+<svg viewBox="0 0 520 290" role="img" aria-label="Cross-section showing ground level, formation level and Soil, SR and HR layers">
+<path d="M0 70 L90 52 L190 78 L300 48 L410 70 L520 56 V120 H0Z" fill="#9a6b3f"/>
+<path d="M0 120H520V185H0Z" fill="#8b8f86"/><path d="M0 185H520V270H0Z" fill="#4d565f"/>
+<path d="M0 70 L90 52 L190 78 L300 48 L410 70 L520 56" fill="none" stroke="#2f7d4f" stroke-width="4"/>
+<path d="M0 235H520" stroke="#5b9bff" stroke-width="4" stroke-dasharray="10 7"/>
+<text x="20" y="105">Soil</text><text x="20" y="157">SR</text><text x="20" y="213">HR</text>
+<text class="lv" x="330" y="30">Ground level (GL)</text><text x="340" y="257">Formation level (FL)</text></svg></section>
+<h2>Choose a calculator</h2><div class="cards"><a class="card" href="earthwork/index.html"><h3>Earthwork quantity</h3><p>Area and quantity sheets, with amount per Brass, from surveyed points.</p><p class="cols">Excel columns: PT, E, N, GL, FL</p><span>Open earthwork calculator</span></a><a class="card" href="depth/index.html"><h3>Depth measurement</h3><p>Depth of each item split into Soil, SR and HR, interval by interval.</p><p class="cols">Excel columns: Sr.No, Item, GL, FL, Depth, SOIL, SR, HR, Total Depth</p><span>Open depth calculator</span></a></div>
+</main>
+<footer>
+  <p>&copy; 2026 All Rights Reserved.</p>
+  <p>Developed by <strong>Akshay Wagh</strong></p>
+</footer>
+</body></html>

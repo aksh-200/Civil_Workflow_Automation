@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Earthwork Quantity Generator</title>
+<link rel="stylesheet" href="../assets/theme.css">
+</head>
+<body>
+
+<header>
+  <div class="brand"><nav aria-label="Main"><a href="../index.html">Home</a><a href="../earthwork/index.html" aria-current="page">Earthwork</a><a href="../depth/index.html">Depth</a></nav><h1>Earthwork Quantity Generator</h1></div>
+  <div class="actions">
+    <button id="newFileBtn" type="button">Upload another file</button>
+    <button id="downloadBtn" class="primary" type="button">Download Excel</button>
+  </div>
+</header>
+
+<main>
+  <section id="welcome">
+    <p>Upload your raw points file (PT, E, N, GL) to generate the Area and Qty sheets.</p>
+    <button id="openBtn" class="primary" type="button">Upload raw file</button>
+  </section>
+
+  <section id="results" hidden>
+    <div class="stats" id="stats"></div>
+    <div class="inputsbar">
+      <div><label for="rateEdit">Rate per Brass (₹)</label><input id="rateEdit" class="top" inputmode="decimal"></div>
+      <div><label for="convEdit">Cum per Brass</label><input id="convEdit" class="top" inputmode="decimal"></div>
+      <p>Edit any E, N, GL or FL value in the Area or Ground Elevation tab, or these two inputs. Everything recalculates instantly. N is one value per section, so changing N on any row changes the whole section.</p>
+    </div>
+    <div id="warnings" hidden></div>
+    <div id="infoNote" class="info" hidden></div>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="qty" aria-selected="true">qty</button>
+      <button class="tab" role="tab" data-tab="area" aria-selected="false">Area</button>
+      <button class="tab" role="tab" data-tab="raw" aria-selected="false">Ground Elevation</button>
+    </div>
+    <div id="panel-qty"><div id="qtyTable"></div></div>
+    <div id="panel-area" hidden><div id="areaTable"></div></div>
+    <div id="panel-raw" hidden><div id="rawTable"></div></div>
+    <p class="note">You can edit cells here.</p>
+  </section>
+</main>
+
+<footer>
+  <p>&copy; 2026 All Rights Reserved.</p>
+  <p>Developed by <strong>Akshay Wagh</strong></p>
+</footer>
+
+<div class="overlay" id="uploadDialog" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+  <div class="dialog">
+    <h2 id="dlgTitle">Upload raw points file</h2>
+    <p class="sub">First check that your Excel file is laid out like this. FL (finished level) is read from the file, so you do not type it in.</p>
+    <div class="fmt">
+      <table>
+        <thead><tr><th>PT</th><th>E</th><th>N</th><th>GL</th><th>FL</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>503805</td><td>2306800</td><td>239.938</td><td>241.400</td></tr>
+          <tr class="sep"><td colspan="5">empty row = new section</td></tr>
+          <tr><td>2</td><td>503825</td><td>2306805</td><td>239.573</td><td>241.400</td></tr>
+          <tr><td>3</td><td>503820</td><td>2306805</td><td>239.664</td><td>241.400</td></tr>
+          <tr class="sep"><td colspan="5">empty row = new section</td></tr>
+          <tr><td colspan="5" class="more">…</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li>Row 1 holds the headings <b>PT, E, N, GL, FL</b>. Data starts in row 2.</li>
+        <li><b>FL</b> is needed on every point row.</li>
+        <li>E, N, GL and FL must be numbers.</li>
+        <li>Leave one empty row between sections.</li>
+      </ul>
+    </div>
+    <div id="errorBox" role="alert" hidden></div>
+    <div id="dropZone" tabindex="0" role="button" aria-label="Choose Excel file">
+      <strong id="fileName">Click to choose a file, or drop it here</strong>
+      <small>.xlsx</small>
+    </div>
+    <input type="file" id="fileInput" accept=".xlsx,.xlsm" hidden>
+    <div class="fields">
+      <div><label for="rateInput">Rate per Brass (₹)</label><input id="rateInput" type="number" step="any" min="0" value="2500"></div>
+      <div><label for="convInput">Cum per Brass</label><input id="convInput" type="number" step="any" min="0" value="2.83"></div>
+    </div>
+    <div class="buttons">
+      <button id="cancelBtn" type="button">Cancel</button>
+      <button id="generateBtn" class="primary" type="button" disabled>Generate sheets</button>
+    </div>
+  </div>
+</div>
+
+<script src="exceljs.min.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

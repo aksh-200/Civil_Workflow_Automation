@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Depth Calculator</title><link rel="stylesheet" href="../assets/theme.css"><link rel="stylesheet" href="depth.css"></head><body>
+<header><div class="brand"><nav aria-label="Main"><a href="../index.html">Home</a><a href="../earthwork/index.html">Earthwork</a><a href="../depth/index.html" aria-current="page">Depth</a></nav><h1>Depth Calculator</h1></div></header>
+<main>
+<p>Layer-wise measurement breakup. Your file stays on this computer.</p><div class="bar"><label class="btn">Upload Excel<input id="file" type="file" accept=".xls,.xlsx" hidden></label><span id="name">No file selected</span>
+<label>Interval (m) <input id="size" type="number" value="1.5" min="0.1" step="0.1"></label>
+<button class="primary" id="go" disabled>Process Data</button><button class="primary" id="dl" disabled>Download Excel</button><button id="reset">Reset</button></div>
+<section id="help"><h2>Columns your Excel file must have</h2><p>Use these headings, spelled exactly like this and in this order.</p><div class="wrap"><table><tr><th>Column</th><th>What to enter</th><th>Example</th></tr><tr><td>Sr.No</td><td>Whole number, not repeated</td><td>1</td></tr><tr><td>Item</td><td>Text</td><td>Abt-L</td></tr><tr><td>GL</td><td>Number</td><td>337.762</td></tr><tr><td>FL</td><td>Number</td><td>336.200</td></tr><tr><td>Depth</td><td>Number, equal to GL − FL</td><td>1.562</td></tr><tr><td>SOIL</td><td>Number, 0 or more</td><td>0.300</td></tr><tr><td>SR</td><td>Number, 0 or more</td><td>0.540</td></tr><tr><td>HR</td><td>Number, 0 or more</td><td>0.722</td></tr><tr><td>Total Depth</td><td>SOIL + SR + HR, same as Depth</td><td>1.562</td></tr></table></div><ul><li>One sheet with one table. No titles, notes or extra columns.</li><li>No empty cells. Enter 0 where the value is zero.</li><li>Depth and Total Depth must be the same.</li></ul><p><a href="sample/Depth_Sheet.xlsx" download>Download the reference depth sheet (.xlsx)</a></p></section><div id="status"></div><div id="out"></div></main>
+<footer>
+  <p>&copy; 2026 All Rights Reserved.</p>
+  <p>Developed by <strong>Akshay Wagh</strong></p>
+</footer>
+<script src="libraries/xlsx.full.min.js"></script><script src="js/calculations.js"></script><script src="js/excel.js"></script><script src="js/app.js"></script></body></html>
